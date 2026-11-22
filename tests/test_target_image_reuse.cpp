@@ -13,15 +13,21 @@
 #include <mutex>
 #include <unordered_map>
 #include <vector>
+#include "target_pool.h"
 
+namespace mkwvk {
+
+namespace {
 // ---- the fixture's stubs: the GPU, the allocator, and the clock ----
 using VmaAllocation = void*;
 struct Device {
     VkDevice device = reinterpret_cast<VkDevice>(1);
 };
 Device dev;
-uint64_t frame_no = 0, total_bytes = 0, destroy_gen = 0;
+uint64_t frame_no = 0, total_bytes = 0, destroy_gen = 0, rec_value = 0;
 int destroyed_images = 0, destroyed_views = 0;
+bool vram_usage(uint64_t*, uint64_t*) { return false; }
+void logf(const char*, ...) {}
 void destroy_image(VkImage, VmaAllocation) {
     destroyed_images++;
 }
@@ -30,7 +36,7 @@ extern "C" VKAPI_ATTR void VKAPI_CALL vkDestroyImageView(VkDevice, VkImageView, 
 }
 // (the real Texture is larger; destroy_later reads these)
 struct Texture {
-    uint64_t last_value = 0;
+    uint64_t last_value = 0, defer_frame = 0;
     VkImage image = VK_NULL_HANDLE;
     VmaAllocation allocation = nullptr;
     std::vector<VkDeviceMemory> sparse_chunks;
@@ -45,11 +51,17 @@ struct Texture {
     };
     std::vector<BlockAttachment> block_attachments;
 };
+void destroy_gen_bump(const Texture*) {}
+void defer_note_done(Texture&, bool) {}
 
 /* DEAD */
 std::deque<Dead> dead;
 
 /* ACTUAL */
+
+} // namespace
+} // namespace mkwvk
+using namespace mkwvk;
 
 static int fails = 0;
 #define CHECK(c)                                                          \
@@ -85,6 +97,7 @@ static Texture target(uint64_t key, VkImage image, VmaAllocation allocation, VkI
 }
 
 int main() {
+    (void)st_pool_made, (void)destroy_gen;
     {   // a released target the GPU is done with: the next frame's target of its shape takes its image, not a new one
         const uint64_t key = key_for(3840, 2160);
         CHECK(key == key_for(3840, 2160));   // (the same create info, the same key: same size and format)

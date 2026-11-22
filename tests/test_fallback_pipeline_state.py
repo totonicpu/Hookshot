@@ -106,6 +106,11 @@ void driver_fault_note(uint64_t) {}
 constexpr VkResult kDriverFault = static_cast<VkResult>(-77);
 bool driver_cache_only = false, quick_build = false, gate_busy = false, slow_full_build = false;
 int test_slow_ms() { return 0; }
+bool pcache_misses_only() { return false; }
+bool res_log_on() { return false; }
+void res_note_pipeline_use(VkPipeline) {}
+enum { kUseVertex = 0 };
+void ledger_mark(uint64_t, uint64_t, int) {}
 VkPipelineCache pcache = VK_NULL_HANDLE, driver_ask_cache = VK_NULL_HANDLE;
 uint64_t pcache_built_since_save = 0, st_pipelines = 0, st_pipeline_us = 0;
 

@@ -127,10 +127,22 @@ void rx_vkCmdCopyBuffer(VkCommandBuffer cmd, VkBuffer src, VkBuffer target, uint
 }
 // ---- what flush_ub_updates and full_barrier use ----
 std::atomic<uint64_t> work_epoch{0};
+std::atomic<uint64_t> other_work_by_cmd[64]{}, xfer_work_by_cmd[64]{}, all_work_by_cmd[64]{}, foreign_work{0};
+std::atomic<uint64_t>& other_work_slot(VkCommandBuffer c) {
+    const uintptr_t v = (uintptr_t)c;
+    return other_work_by_cmd[((v >> 4) ^ (v >> 10) ^ (v >> 16)) & 63];
+}
+std::atomic<uint64_t>& all_work_slot(VkCommandBuffer c) {
+    const uintptr_t v = (uintptr_t)c;
+    return all_work_by_cmd[((v >> 4) ^ (v >> 10) ^ (v >> 16)) & 63];
+}
+bool barrier_dedupe_par_on() { return false; }
+void note_trust_point(VkCommandBuffer) {}
+void logf(const char*, ...) {}
 std::atomic<bool> par_active{false};
-std::atomic<int64_t> st_barriers_left_out{0}, st_barriers_made{0};
+std::atomic<int64_t> st_barriers_left_out{0}, st_barriers_left_out_par{0}, st_barriers_made{0};
 VkCommandBuffer last_barrier_cmd{};
-uint64_t last_barrier_epoch = 0;
+uint64_t last_barrier_epoch = 0, last_barrier_cmd_work = 0, last_barrier_foreign = 0, last_barrier_other = 0, last_barrier_xfer = 0;
 bool env_on(const char*) { return false; }
 struct GprofSpan { int items = 0; uint64_t bytes = 0; GprofSpan(VkCommandBuffer, const char*) {} };
 constexpr uint32_t kRbWriterUb = 0x10000;

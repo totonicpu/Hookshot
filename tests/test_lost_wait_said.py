@@ -40,12 +40,16 @@ def block(text, marker, start=0):
 
 FIXTURE = r"""
 #include <vulkan/vulkan_core.h>
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <mutex>
 #include <string>
 #include <vector>
+static bool env_on(const char*) { return false; }
 static std::vector<std::string> logs;
 static void logf(const char* format, ...) {
     char line[1024];
@@ -67,6 +71,8 @@ VKAPI_ATTR VkResult VKAPI_CALL vkGetSemaphoreCounterValue(VkDevice, VkSemaphore,
     return wait_gives == VK_ERROR_DEVICE_LOST ? VK_ERROR_DEVICE_LOST : VK_SUCCESS;
 }
 static uint64_t completed() { uint64_t v = 0; vkGetSemaphoreCounterValue(dev.device, timeline, &v); return v; }
+static int64_t vk_value_submitted_ns(uint64_t) { return 0; }
+static std::atomic<uint64_t> q_values{0};
 enum { FR_VALUE, FR_WAIT };
 static void queue_flush_for(int) {}
 namespace fps_stats { enum { kGpuWait }; }

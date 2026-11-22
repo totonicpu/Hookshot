@@ -103,6 +103,7 @@ void read_shot(bool generated, bool owned = false) {
         return;
     }
     bool shot = true;
+    int made_index = -1;
     VkImage made_src = reinterpret_cast<VkImage>(uintptr_t(123));
     uint64_t value = 17;
     int64_t presents = 1;

@@ -35,6 +35,7 @@ static Sentinel g_sentinel __attribute__((init_priority(101)));
 
 namespace mkwvk {
 std::atomic<uint64_t> work_epoch{0};
+std::atomic<uint64_t> other_work_by_cmd[64]{}, xfer_work_by_cmd[64]{}, all_work_by_cmd[64]{}, foreign_work{0};
 std::atomic<bool> par_active{false};
 void logf(const char* fmt, ...) {
     va_list a;
