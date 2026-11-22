@@ -65,7 +65,7 @@ static int key(int vk) { return !rx_option(1, 0) && hos_key_down(vk); }
    (WASD, Q, E, Z...), and on a French AZERTY one 'W' 'A' 'S' 'D' by label put the left stick on W A S D, a scattered
    cross. A US key's scan code is looked up in the layout of the window in front: Z Q S D on AZERTY, W A S D on QWERTY. */
 static int pos(int us) {
-#ifndef _WIN32
+#if !defined(_WIN32) || !defined(MAPVK_VSC_TO_VK)
     /* SDL reports physical scancodes and display_sdl.c maps those to the US
        virtual-key positions already, independent of the active layout. */
     return us;

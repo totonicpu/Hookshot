@@ -288,6 +288,15 @@ static void host_slept_ns(int64_t out[2]) {
    takes them out at its frames, in order. Nothing is kept while no field has the keyboard, and the window then takes no text
    (SDL's text input stopped: no input method's window over the game) */
 void hos_display_paste(void);   /* display.c, posix/display_sdl.c: the clipboard's first line put in, on the window's thread */
+#ifdef _WIN32
+static uintptr_t host_vulkan_loader_proc(void) {
+    HMODULE loader = LoadLibraryExA("vulkan-1.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!loader) return 0;
+    FARPROC resolver = GetProcAddress(loader, "vkGetInstanceProcAddr");
+    if (!resolver) FreeLibrary(loader);
+    return (uintptr_t)resolver;
+}
+#endif
 enum { TEXT_QUEUE = 256 };
 static SRWLOCK text_lock = SRWLOCK_INIT;
 static uint32_t text_queue[TEXT_QUEUE];
@@ -337,16 +346,6 @@ void hos_mod_edit(int i, int op);
 uint64_t hos_mods_changed(void);
 int hos_cheat_info(int i, const char **name, const char **mod, const char **note, int *kind, int *on);
 void hos_cheat_set(int i, int on);
-
-#ifdef _WIN32
-static uintptr_t host_vulkan_loader_proc(void) {
-    HMODULE loader = LoadLibraryExA("vulkan-1.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!loader) return 0;
-    FARPROC resolver = GetProcAddress(loader, "vkGetInstanceProcAddr");
-    if (!resolver) FreeLibrary(loader);
-    return (uintptr_t)resolver;
-}
-#endif
 
 static const MkwVkHost vk_host = {
     MKWVK_API_VERSION, host_log, hos_guest_base, hos_guest_size, hos_gpu_ptr, nvn_gpu_guest, nvn_gpu_read,

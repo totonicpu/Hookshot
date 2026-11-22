@@ -74,6 +74,7 @@ static void clear_cell(int i) {
 #define CHECK(name, condition) do { if (!(condition)) { std::fprintf(stderr, "FAIL %s\n", name); return 1; } } while (0)
 
 static void start(int i, int col) {
+    (void)listening, (void)changed;
     for (auto& k : keys) k[0] = 'W', k[1] = 'S';
     csel = kTop + i, ccol = col, press[8] = false;
 }

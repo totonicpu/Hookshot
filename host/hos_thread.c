@@ -2148,7 +2148,7 @@ static int64_t vc_env_ns(const char *name, int64_t us) {
    the loader's) cannot be waited for here */
 static void vc_where(HosThread *h, char *out, size_t cap) {
     out[0] = 0;
-#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__) && defined(CONTEXT_CONTROL)
     if (!h->handle || SuspendThread(h->handle) == (DWORD)-1) return;
     CONTEXT ctx;
     memset(&ctx, 0, sizeof ctx);

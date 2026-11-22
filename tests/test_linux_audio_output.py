@@ -75,7 +75,7 @@ def main():
         sdl = (args.source/'host/hos_sdl.c').read_text(encoding='utf-8')
         sound = between(sdl, '/* ---- sound ---- */', '/* ---- (hookshot) microphones:')
         posix = (args.source/'host/posix/win32_posix.c').read_text(encoding='utf-8')
-        wave = posix[posix.index('/* ---- waveOut on SDL\'s audio'):]
+        wave = between(posix, '/* ---- waveOut on SDL\'s audio', '/* ---- (Hookshot) the performance overlay\'s')
         # The real files are separate translation units. Keep weak declarations before definitions in this combined fixture.
         split = wave.index('typedef struct {')
         sound = wave[:split] + sound

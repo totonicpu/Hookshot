@@ -113,6 +113,7 @@ static uint64_t oc_consumed_pads;
 
 MAIN = r"""
 int main(void) {
+    (void)pad_raw_game;
     for (int i = 0; i < HOS_SW_N; i++) pad_bind[i][0] = pad_default[i], pad_bind[i][1] = -1;
     game_thread = pthread_self();
     const int64_t start = hos_now_ns();

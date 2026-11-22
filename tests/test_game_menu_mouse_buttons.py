@@ -48,6 +48,7 @@ static void pointer_update(HWND w, uint32_t pressed, int wheel) { (void)w, (void
 @MENUS@
 #define CHECK(x) do { if (!(x)) { printf("FAIL line %d: %s\n", __LINE__, #x); return 1; } } while (0)
 int main(void) {
+    (void)toggles_cleared, (void)captures, (void)releases, (void)gm_mx, (void)gm_my;
     const HWND w = (HWND)(uintptr_t)1;
     CHECK(!hos_mouse_in_game_menu());                            /* play */
     mouse_captured = 1;
