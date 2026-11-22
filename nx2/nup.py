@@ -107,9 +107,15 @@ class Nup:
     def __init__(self, path, *, strict=False):
         self.path = path
         self.f = open(path, "rb")
+        try:
+            self._init(path, strict=strict)
+        except BaseException:
+            self.f.close()
+            raise
+
+    def _init(self, path, *, strict=False):
         h = self.f.read(0x80)
         if strict and len(h) != 0x80:
-            self.f.close()
             raise ValueError("truncated NUP header")
         if h[:4] != b"NUP\x01":
             raise SystemExit("%s: not a NUP package (magic %r)" % (path, h[:4]))
@@ -121,11 +127,7 @@ class Nup:
         # package": said now, with the sizes)
         have = os.fstat(self.f.fileno()).st_size
         if strict:
-            try:
-                self._verify_toc()   # check metadata hash/bounds before parsing records
-            except (ValueError, OSError, struct.error):
-                self.f.close()
-                raise
+            self._verify_toc()   # check metadata hash/bounds before parsing records
             self.f.seek(0x80)
         if self.file_size and have < self.file_size:
             raise SystemExit("the .nup file is incomplete: it is %d MB, its header says %d MB. Download or copy it again "
@@ -158,11 +160,7 @@ class Nup:
         nk = (strings_at - kids_at) // 4
         self.kids = struct.unpack_from("<%dI" % nk, meta, kids_at)
         if strict:
-            try:
-                self._verify_tree()
-            except ValueError:
-                self.f.close()
-                raise
+            self._verify_tree()
 
     def _verify_toc(self):
         """Check parsed metadata bounds and the complete TOC hash."""

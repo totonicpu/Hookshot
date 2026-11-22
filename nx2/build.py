@@ -520,7 +520,8 @@ def tree_headers(*roots, skip=()):
             dirs[:] = sorted(x for x in dirs if x not in skip)
             found += [os.path.join(d, f) for f in files if f.endswith(HEADER_EXTS)]
         for path in sorted(found):
-            h.update(os.path.basename(path).encode() + open(path, "rb").read())
+            with open(path, "rb") as f:
+                h.update(os.path.basename(path).encode() + f.read())
     return h.hexdigest().encode()
 
 
@@ -680,8 +681,13 @@ def vk_sources():
 def zstd_jobs(cc, flags, obj_dir, prefix, extra=b""):
     """zstd's decoder (third_party/zstd, plain C) as compile jobs, objects <prefix><name>.o: in the Vulkan back end (the game's
     fonts, vk_imgui.cpp) and in the runtime (a mod's resource size table, host/prompts.c)"""
-    deps = b"".join(open(os.path.join(d, f), "rb").read() for d in (ZSTD, os.path.join(ZSTD, "common"), os.path.join(ZSTD, "decompress"))
-                    for f in sorted(os.listdir(d)) if f.endswith(".h"))
+    parts = []
+    for d in (ZSTD, os.path.join(ZSTD, "common"), os.path.join(ZSTD, "decompress")):
+        for f in sorted(os.listdir(d)):
+            if f.endswith(".h"):
+                with open(os.path.join(d, f), "rb") as fh:
+                    parts.append(fh.read())
+    deps = b"".join(parts)
     return [(cc, os.path.join(ZSTD, *f.split("/")), os.path.join(obj_dir, prefix + os.path.basename(f)[:-2] + ".o"), flags,
              deps + extra)
             for f in ("common/debug.c", "common/entropy_common.c", "common/error_private.c", "common/fse_decompress.c",
@@ -1375,7 +1381,8 @@ def flag_text(fl):
 def object_key(src, fl, deps):
     """What an object depends on: its source, the flags (flag_text), and the headers. (A lifted file the last build's clean-up let
     go, KEPT, is named by the key that build wrote down: main puts it in PLANNED once it checked its flags and headers)"""
-    return hashlib.sha1(open(src, "rb").read() + flag_text(fl).encode() + deps, usedforsecurity=False).hexdigest()
+    with open(src, "rb") as f:
+        return hashlib.sha1(f.read() + flag_text(fl).encode() + deps, usedforsecurity=False).hexdigest()
 
 
 def key_of(src, fl, deps):
@@ -1386,7 +1393,8 @@ def key_of(src, fl, deps):
     entry, st = known(src)
     if entry is not None and part in entry["keys"]:
         return entry["keys"][part]
-    content = open(src, "rb").read()
+    with open(src, "rb") as f:
+        content = f.read()
     key = hashlib.sha1(content + flag_text(fl).encode() + deps, usedforsecurity=False).hexdigest()
     remember(src, st, content)["keys"][part] = key
     return key
@@ -1446,7 +1454,8 @@ def content_sha1(src):
     entry, st = known(src)
     if entry is not None:
         return entry["sha1"]
-    return remember(src, st, open(src, "rb").read())["sha1"]
+    with open(src, "rb") as f:
+        return remember(src, st, f.read())["sha1"]
 
 
 def load_hashes(out):
@@ -1606,8 +1615,10 @@ def plan_jobs(jobs):
         key = PLANNED.get((src, obj)) or key_of(src, fl, deps)
         keys[(src, obj)] = key
         stamp = obj + ".sha1"
-        if os.path.exists(obj) and os.path.exists(stamp) and open(stamp).read() == key:
-            continue
+        if os.path.exists(obj) and os.path.exists(stamp):
+            with open(stamp) as f:
+                if f.read() == key:
+                    continue
         if os.path.exists(os.path.join(OBJ_CACHE, key + ".o")):
             continue
         work.append((cc, src, obj, fl, deps))
@@ -1629,13 +1640,16 @@ def migrate_stamps(gen, obj_dir, fl, deps):
         if not (os.path.exists(obj) and os.path.exists(stamp)):
             continue
         src = os.path.join(gen, f)
-        old = open(stamp).read()
+        with open(stamp) as sf:
+            old = sf.read()
         if os.path.exists(os.path.join(OBJ_CACHE, old + ".o")):
             continue   # (stamped with a key of today's kind already: its object is in the cache by it. Nothing to read)
-        content = open(src, "rb").read()
+        with open(src, "rb") as sf:
+            content = sf.read()
         if old == hashlib.sha1(content + " ".join(fl).encode() + deps, usedforsecurity=False).hexdigest():
             key = object_key(src, fl, deps)
-            open(stamp, "w").write(key)
+            with open(stamp, "w") as sf:
+                sf.write(key)
             cache_put(obj, key)
 
 
@@ -1705,8 +1719,10 @@ def compile_one(job):
     key = PLANNED.get((src, obj)) or object_key(src, fl, deps)
     PLANNED[(src, obj)] = key   # (for write_kept)
     stamp = obj + ".sha1"
-    if os.path.exists(obj) and os.path.exists(stamp) and open(stamp).read() == key:
-        return src, 0.0, None
+    if os.path.exists(obj) and os.path.exists(stamp):
+        with open(stamp) as f:
+            if f.read() == key:
+                return src, 0.0, None
     cached = os.path.join(OBJ_CACHE, key + ".o")
     if os.path.exists(cached):   # (the same source and flags built for the other target)
         if os.path.exists(obj):
@@ -1716,7 +1732,8 @@ def compile_one(job):
         except OSError:
             import shutil
             shutil.copyfile(cached, obj)
-        open(stamp, "w").write(key)
+        with open(stamp, "w") as f:
+            f.write(key)
         return src, 0.0, None
     # (a zero byte in the source: the translation and the repository never write one into C, so the drive or the memory
     # changed the file after it was written. A player's code_009.c (26 MB) had one where a "(" belonged, and the compiler said
@@ -1762,9 +1779,11 @@ def compile_one(job):
         # (keyed by the last compile's depfile: this source may read headers that one did not, so the key does not vouch for the
         # object. rekey_depfiles stamps and caches it by the key its own new depfile gives; a build that stops before that leaves
         # it pending, and the next one compiles it again)
-        open(stamp, "w").write(DEPFILE_PENDING)
+        with open(stamp, "w") as f:
+            f.write(DEPFILE_PENDING)
         return src, time.time() - t, None
-    open(stamp, "w").write(key)
+    with open(stamp, "w") as f:
+        f.write(key)
     cache_put(obj, key)
     return src, time.time() - t, None
 
@@ -2351,7 +2370,8 @@ def main():
                 return 1
         objs = [renamed.get(o, o) for o in objs]
     rsp = os.path.join(out, "objs.rsp")
-    open(rsp, "w", encoding="utf-8").write("\n".join('"%s"' % o.replace("\\", "/") for o in objs))
+    with open(rsp, "w", encoding="utf-8") as f:
+        f.write("\n".join('"%s"' % o.replace("\\", "/") for o in objs))
     if a.standalone and not vk_only and LINUX:
         exe = os.path.join(out, EXE)   # (+ hookshot.map: crash offsets -> f_<guest address>)
         t = time.time()
@@ -2363,7 +2383,7 @@ def main():
         # client's C API is exported for the back end's module)
         r = run_link([toolchain.need(toolchain.find("clang++")) if TRACY else cc] + target() + ["-fuse-ld=lld", "-o", exe] +
                      linker("-Map=" + exe + ".map") +
-                     ["-Wl,--gc-sections"] + ["-Wl,--export-dynamic-symbol=" + s for s in HOST_EXPORTS] + ["@" + rsp] + HOT_ORDER() +
+                     ["-Wl,--gc-sections"] + linker(*("--export-dynamic-symbol=" + s for s in HOST_EXPORTS)) + ["@" + rsp] + HOT_ORDER() +
                      (["-Wl,--export-dynamic-symbol=___tracy_*", "-static-libstdc++", "-static-libgcc"] if TRACY else []) +
                      (FFMPEG_LX[1] if FFMPEG_LX else []) + HOST_LIBS +
                      (["-l:libstdc++.a"] if SYSROOT else ["-lstdc++"]), exe)   # (native/'s C++: static with the AppImage's sysroot)
