@@ -170,6 +170,11 @@ void menu_tick();             // (each frame shown: the keys, while the game's w
 bool menu_is_open();
 /// (hookshot) The game's scene tone mapped by PsychoV35: HDR set to Native on an HDR display, and the Tone mapper row so
 bool scene_tonemap_on();
+struct OutputSize {
+    uint32_t w, h;
+};
+OutputSize shown_output();
+void game_size(float scale, uint32_t& w, uint32_t& h);
 bool resolution_auto();       // (the game's dynamic resolution: Resolution Auto)
 int resolution_scale();       // (the fixed path's scale in 1/10000: the Resolution row's, as a twelfth of the output)
 void menu_option_set(int id, int value);   // (from the game's side: 7 the mouse's sensitivity, the - and = keys)

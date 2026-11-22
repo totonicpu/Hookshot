@@ -714,25 +714,31 @@ Out picture_for(int v, bool* native = nullptr) {
     if (native && v && !opts.handheld) *native = sw && o.w == (sw & ~7u) && o.h == (sh & ~7u);
     return o;
 }
-Out shown_output() {
-    return opts.handheld ? Out{1536, 864} : picture_for(opts.output_res);   // (the real picture)
+// Out shown_output()
+}  // namespace
+OutputSize shown_output() {
+    const Out o = opts.handheld ? Out{1536, 864} : picture_for(opts.output_res);   // (the real picture)
+    return {o.w, o.h};
 }
+namespace {
 // The size the game draws the 3D at for a fixed scale of its output, a twelfth of it: every twelfth asked came out exact at the three
 // outputs (2048x1152: 0.58 drew 1195x672, 0.6667 1366x768). So the scale the game is given is the twelfth too: 0.67 drew 2615x1471 at
 // 3840x2160, not the 2560x1440 of 8/12.
 int twelfths(float scale) { return std::min(std::max((int)(scale * 12.0f + 0.5f), 1), 12); }
+}  // namespace
 void game_size(float scale, uint32_t& w, uint32_t& h) {
-    const Out o = shown_output();
+    const OutputSize o = shown_output();
     const int k = twelfths(scale);
     w = (o.w * k + 11) / 12, h = o.h * k / 12;
 }
+namespace {
 const char* tx_resolution(int v) {
     static char b[64];
     const int up = upscaler();
     // (each stop with the 3D's real size, the render input: a twelfth of the picture (game_size), Native
     // the picture itself)
     if (up == ur::DLAA || up == ur::FSR4_AA || up == ur::XESS_AA) {
-        const Out o = shown_output();
+        const OutputSize o = shown_output();
         snprintf(b, sizeof b, "Native (%s, %ux%u)", up == ur::DLAA ? "DLAA" : up == ur::FSR4_AA ? "FSR 4" : "XeSS", o.w, o.h);
         return b;
     }
@@ -3474,7 +3480,7 @@ std::vector<std::string> share_values(long long pipelines, bool v2, long long co
     std::vector<std::string> v(ps::kFieldCount);
     v[0] = HOOKSHOT_VERSION;
     v[1] = share_os() + "; " + dev.props.deviceName + ", driver " + driver_text();
-    const Out o = shown_output();
+    const OutputSize o = shown_output();
     v[2] = ps::output_text(o.w, o.h, opts.handheld != 0, output_choice(opts.output_res) == 0, aspect_follows_host(opts.ultrawide));
     v[3] = std::string(tx_upscaler(opts.dlss)) + ", " + tx_resolution(opts.resolution);
     v[4] = std::string(tx_framegen(std::clamp(opts.framegen, 0, 8))) + " / " + tx_hdr(opts.hdr);

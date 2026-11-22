@@ -4,8 +4,15 @@
 #include <cstdio>
 
 namespace Common {
+template <int>
 inline void AssertFail(const char* file, int line, const char* what) {
-    std::fprintf(stderr, "[shader] assertion failed at %s:%d: %s\n", file, line, what);
+    static int assert_reports_;
+    if (assert_reports_++ < 3) {
+        std::fprintf(stderr, "[shader] assertion failed at %s:%d: %s\n", file, line, what);
+    }
+}
+inline void AssertFail(const char* file, int line, const char* what) {
+    AssertFail<0>(file, line, what);
 }
 } // namespace Common
 
@@ -13,8 +20,7 @@ inline void AssertFail(const char* file, int line, const char* what) {
 #define ASSERT_MSG(_a_, ...)                                                                       \
     do {                                                                                           \
         if (!(_a_)) [[unlikely]] {                                                                 \
-            static int assert_reports_;                                                            \
-            if (assert_reports_++ < 3) ::Common::AssertFail(__FILE__, __LINE__, #_a_);             \
+            ::Common::AssertFail<__COUNTER__>(__FILE__, __LINE__, #_a_);                           \
         }                                                                                          \
     } while (0)
 #define ASSERT(_a_) ASSERT_MSG(_a_, "")
